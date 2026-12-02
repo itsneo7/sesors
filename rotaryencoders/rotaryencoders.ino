@@ -1,53 +1,49 @@
-#define CLK 2   // interrupt-capable pin
-#define DT  3   // interrupt-capable pin
+// Faster, bounce-resistant 4x decoding using a Gray-code lookup table
+#define CLK 2
+#define DT 3
 
 volatile long counter = 0;
-volatile int lastA, lastB;
+volatile uint8_t oldState = 0;
+
+// Lookup table for valid quadrature transitions
+const int8_t encTable[16] = {
+   0, -1,  1,  0,
+   1,  0,  0, -1,
+  -1,  0,  0,  1,
+   0,  1, -1,  0
+};
 
 void setup() {
   pinMode(CLK, INPUT_PULLUP);
-  pinMode(DT,  INPUT_PULLUP);
-  Serial.begin(9600);
+  pinMode(DT, INPUT_PULLUP);
+  Serial.begin(115200);
 
-  // Save initial states
-  lastA = digitalRead(CLK);
-  lastB = digitalRead(DT);
+  oldState = (digitalRead(CLK) << 1) | digitalRead(DT);
 
-  // Interrupts on both channels
   attachInterrupt(digitalPinToInterrupt(CLK), readEncoder, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(DT),  readEncoder, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(DT), readEncoder, CHANGE);
 }
 
 void loop() {
-  long val;
+  static long lastPrinted = 0;
+  long currentVal;
+
   noInterrupts();
-  val = counter;
+  currentVal = counter;
   interrupts();
 
-  Serial.println(val);
-  delay(50);
+  // Only print when the position actually changes
+  if (currentVal != lastPrinted) {
+    Serial.println(currentVal);
+    lastPrinted = currentVal;
+  }
 }
 
 void readEncoder() {
-  int a = digitalRead(CLK);
-  int b = digitalRead(DT);
-
-  // --- Logic for direction detection ---
-  if (a != lastA) {   // A changed
-    if (a == b) {
-      counter++;
-    } else {
-      counter--;
-    }
-  }
-  else if (b != lastB) {  // B changed
-    if (a != b) {
-      counter++;
-    } else {
-      counter--;
-    }
-  }
-
-  lastA = a;
-  lastB = b;
+  // Fast read for Arduino Uno/Nano pins 2 (PD2) and 3 (PD3)
+  uint8_t newState = (PIND >> 2) & 0x03; 
+  uint8_t index = (oldState << 2) | newState;
+  counter += encTable[index];
+  oldState = newState;
 }
+

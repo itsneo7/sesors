@@ -58,12 +58,6 @@ sensor-experimentation/
 │   ├── gas_and_air_quality/
 │   └── light_intensity/
 │
-├── force_and_electrical_sensors/
-│   ├── load_cell/
-│   ├── current_sensor/
-│   ├── voltage_sensor/
-│   └── strain_gauge/
-│
 ├── positioning_sensors/
 │   ├── gps_gnss/
 │   ├── compass_magnetometer/
